@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mricks.io</title>
+<meta name="claude:search" content="A minimalist interactive landing page: a full-screen field of thin dashes like iron filings on paper that turn to follow the cursor as if it were a magnet. Moving the cursor drops ripples that spread like water, bounce off the edges and lightly tint the dashes, in colors that slowly shift; clicking sends a larger pulse. Now and then, where the cursor has not been for a while, the filings arrange into eyes that watch the cursor, drift toward each other and settle into shapes, up to a pentagram, closing when the cursor comes near. Off-white paper with dark ink, or the reverse at night.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2efe8,#111110);--ink:light-dark(#1c1b19,#e9e5dd);--dim:light-dark(#8a857c,#7d796f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden;cursor:crosshair;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.mark{position:fixed;left:max(20px,3vw);bottom:max(18px,3vh);margin:0;font-weight:500;letter-spacing:.02em;pointer-events:none;background:var(--bg);padding:8px 14px 8px 0;box-shadow:-40px 0 0 var(--bg)}
+.mark span{display:block;color:var(--dim);font-weight:400;font-size:13px;margin-top:2px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="A field of dashes that align to the cursor like iron filings around a magnet"></canvas>
+<p class="mark">mricks.io<span>nothing here yet</span></p>
+<script>
+{
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W=0,H=0,dpr=1,gap=18,cols=0,rows=0,pts=[],cur,prv,nxt;
+const RG=100;let vc=0,vr=0,vis,eyes=[],nextSpawn=0,lastT=0;
+let mx=0,my=0,tx=0,ty=0,ang=-Math.PI/2,tang=ang,lastMove=-1e9,pulses=[],ink='#000',dark=false,init=false;
+const readInk=()=>{ink=getComputedStyle(document.body).color;const m=ink.match(/\d+/g)||[0,0,0];dark=(+m[0]+ +m[1]+ +m[2])/3>128};
+const size=()=>{dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+gap=W<600?9:10;MR=Math.max(260,Math.min(W,H)*.45);cols=Math.ceil(W/gap)+1;rows=Math.ceil(H/gap)+1;pts=[];
+for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)pts.push([c*gap+gap/2+(Math.random()-.5)*gap*.22,r*gap+gap/2+(Math.random()-.5)*gap*.22,Math.random()*.6]);
+cur=new Float32Array(cols*rows);prv=new Float32Array(cols*rows);nxt=new Float32Array(cols*rows);
+vc=Math.ceil(W/RG);vr=Math.ceil(H/RG);vis=new Float64Array(vc*vr).fill(performance.now()-6000);eyes=[];
+if(!init){mx=tx=W*.62;my=ty=H*.42;init=true}readInk()};
+// drop energy into the water at a point, spread over a small disc
+const drop=(x,y,amt)=>{const c0=Math.round(x/gap-.5),r0=Math.round(y/gap-.5),R=Math.round(70/gap),q=(R/2)**2*1.6;for(let dr=-R;dr<=R;dr++)for(let dc=-R;dc<=R;dc++){const c=c0+dc,r=r0+dr;if(c<1||r<1||c>=cols-1||r>=rows-1)continue;const f=Math.exp(-(dc*dc+dr*dr)/q);cur[r*cols+c]+=amt*f}};
+let px=null,py=null;
+const move=(x,y)=>{const dx=x-tx,dy=y-ty;if(dx*dx+dy*dy>4)tang=Math.atan2(dy,dx);tx=x;ty=y;lastMove=performance.now()};
+addEventListener('pointermove',e=>move(e.clientX,e.clientY));
+addEventListener('pointerdown',e=>{move(e.clientX,e.clientY);pulses.push({x:e.clientX,y:e.clientY,t:performance.now()});drop(e.clientX,e.clientY,-1.4)});
+addEventListener('resize',size);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readInk);
+new MutationObserver(readInk).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+// wave equation on the dash grid; fixed edges reflect the waves back
+const step=()=>{const C2=(.8/gap)**2,damp=.9975;for(let r=1;r<rows-1;r++){const o=r*cols;for(let c=1;c<cols-1;c++){const i=o+c;const lap=cur[i-1]+cur[i+1]+cur[i-cols]+cur[i+cols]-4*cur[i];nxt[i]=(2*cur[i]-prv[i]+C2*lap)*damp}}const t=prv;prv=cur;cur=nxt;nxt=t};
+const NB=17,AL=3,TBASE=.16,TMAX=.5,MAG=1;let MR=380;const paths=[];
+// colour profiles: crest hue and trough hue; the page slowly drifts from one to the next
+const PAL=[[208,178],[18,342],[268,300],[96,150],[42,12],[190,232]];
+const P0=Math.floor(Math.random()*PAL.length),SPAN=32000;
+const mixH=(a,b,f)=>{let d=((b-a+540)%360)-180;return (a+d*f+360)%360};
+const hues=t=>{const k=t/SPAN,i=Math.floor(k),f=k-i,e=f*f*(3-2*f),A=PAL[(P0+i)%PAL.length],B=PAL[(P0+i+1)%PAL.length];return [mixH(A[0],B[0],e),mixH(A[1],B[1],e)]};
+const hsl=(h,s,l)=>{s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return [f(0)*255,f(8)*255,f(4)*255]};
+const colorFor=(b,hs)=>{const m=ink.match(/\d+/g)||[0,0,0],t=b/(NB-1),c=hsl(mixH(hs[1],hs[0],t),62,dark?66:44),f=TBASE+(TMAX-TBASE)*Math.abs(2*t-1);return `rgb(${m.slice(0,3).map((v,i)=>Math.round(+v+(c[i]-v)*f)).join(',')})`};
+// eyes: filings far from the cursor sometimes arrange into an eye that watches it
+const sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+const mixA=(a,b,t)=>Math.atan2((1-t)*Math.sin(2*a)+t*Math.sin(2*b),(1-t)*Math.cos(2*a)+t*Math.cos(2*b))/2;
+const idle=(x0,y0,x1,y1,now)=>{for(let r=Math.max(0,Math.floor(y0/RG));r<=Math.min(vr-1,Math.floor(y1/RG));r++)for(let c=Math.max(0,Math.floor(x0/RG));c<=Math.min(vc-1,Math.floor(x1/RG));c++)if(now-vis[r*vc+c]<5000)return false;return true};
+const spawn=now=>{const w=Math.min(34+Math.random()*18,W*.12),h=w*.5,x=w+30+Math.random()*Math.max(1,W-2*w-60),y=h+40+Math.random()*Math.max(1,H-2*h-100);
+if(x<230&&y>H-150)return;if(Math.hypot(x-mx,y-my)<w+170)return;
+for(const o of eyes)if(Math.hypot(x-o.x,y-o.y)<w+o.w+40)return;
+if(!idle(x-w,y-h,x+w,y+h,now))return;
+eyes.push({gn:1,st:0,gt:now,x,y,w,h,ri:h*.78,rp:h*.78*.42,t0:now,life:16000+Math.random()*22000,e:0,closing:false,blink:now+2500+Math.random()*5000,lx:0,ly:0})};
+// eyes keep forming, drift toward neighbours, and settle into shapes: pair, triangle, square, pentagram
+const MAXE=10,LINK=230,ATTR=440,SPD=16,RAD=[0,0,64,100,118,150];let groups=[],eid=0;
+const updEyes=(now,dt)=>{
+const c0=Math.max(0,Math.floor(mx/RG)-1),r0=Math.max(0,Math.floor(my/RG)-1);for(let r=r0;r<=Math.min(vr-1,r0+2);r++)for(let c=c0;c<=Math.min(vc-1,c0+2);c++)vis[r*vc+c]=now;
+if(now>nextSpawn){nextSpawn=now+800;if(eyes.length<MAXE&&Math.random()<.35)spawn(now)}
+for(const o of eyes){if(o.id==null)o.id=eid++;
+const alone=!o.gn||o.gn<2;if(alone)o.gt=now;
+if(!o.closing&&((alone&&now-o.t0>o.life)||now-o.gt>70000||Math.hypot(mx-o.x,my-o.y)<o.w+80))o.closing=true;
+o.e=Math.max(0,Math.min(1,o.e+(o.closing?-dt/900:dt/2600)));
+let bl=1;if(now>o.blink){const b=(now-o.blink)/240;if(b>=1)o.blink=now+3000+Math.random()*6000;else bl=Math.abs(Math.cos(b*Math.PI))}
+o.open=sm(o.e)*bl;o.es=sm(o.e);
+const dx=mx-o.x,dy=my-o.y,dd=Math.hypot(dx,dy)||1;o.lx+=(dx/dd*o.w*.24-o.lx)*.06;o.ly+=(dy/dd*o.h*.22-o.ly)*.06;
+if(o.closing&&o.e<=0){o.dead=true;drop(o.x,o.y,.4)}}
+eyes=eyes.filter(o=>!o.dead);
+// group open eyes that are close, never more than five to a group
+const L=eyes.filter(o=>!o.closing),par=L.map((_,i)=>i),sz=L.map(()=>1),fd=i=>par[i]===i?i:(par[i]=fd(par[i]));
+const pr=[];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const d=Math.hypot(L[i].x-L[j].x,L[i].y-L[j].y);if(d<LINK)pr.push([d,i,j])}
+pr.sort((a,b)=>a[0]-b[0]);for(const [,i,j] of pr){const a=fd(i),b=fd(j);if(a!==b&&sz[a]+sz[b]<=5){par[b]=a;sz[a]+=sz[b]}}
+const G=new Map();L.forEach((o,i)=>{const r=fd(i);if(!G.has(r))G.set(r,[]);G.get(r).push(o)});
+eyes.forEach(o=>{if(o.closing)o.gn=0});
+const mvs=SPD*dt/1000;groups=[];
+for(const m of G.values()){const n=m.length;m.forEach(o=>o.gn=n);
+let cx=m.reduce((t,o)=>t+o.x,0)/n,cy=m.reduce((t,o)=>t+o.y,0)/n;
+// drift toward the nearest eye that could still join
+let best=null,bd=ATTR;for(const o of L){if(m.includes(o)||o.gn+n>5)continue;const d=Math.hypot(o.x-cx,o.y-cy);if(d<bd){bd=d;best=o}}
+if(best&&bd>LINK*.7){cx+=(best.x-cx)/bd*mvs;cy+=(best.y-cy)/bd*mvs}
+if(n<2){if(best&&bd>LINK*.7){m[0].x=cx;m[0].y=cy}m[0].st=Math.max(0,(m[0].st||0)-dt/1500);continue}
+const R=RAD[n],ew=Math.max(...m.map(o=>o.w));cx=Math.min(W-R-ew-10,Math.max(R+ew+10,cx));cy=Math.min(H-R-ew*.6-10,Math.max(R+ew*.6+10,cy));
+const t0=n===2?0:-Math.PI/2,sl=[...Array(n)].map((_,k)=>[cx+R*Math.cos(t0+2*Math.PI*k/n),cy+R*Math.sin(t0+2*Math.PI*k/n)]);
+m.sort((a,b)=>Math.atan2(a.y-cy,a.x-cx)-Math.atan2(b.y-cy,b.x-cx));
+let off=0,bc=1e18;for(let s=0;s<n;s++){let c=0;for(let k=0;k<n;k++){const q=sl[(k+s)%n];c+=(m[k].x-q[0])**2+(m[k].y-q[1])**2}if(c<bc){bc=c;off=s}}
+let err=0;m.forEach((o,k)=>{const q=sl[(k+off)%n],ex=q[0]-o.x,ey=q[1]-o.y,d=Math.hypot(ex,ey),mv=Math.min(d,mvs*1.6);if(d>0){o.x+=ex/d*mv;o.y+=ey/d*mv}err=Math.max(err,d)});
+m.forEach(o=>o.st=Math.max(0,Math.min(1,(o.st||0)+(err<10?dt/3500:-dt/1500))));
+const st=Math.min(...m.map(o=>o.st*o.es));if(n<3||st<=0)continue;
+const ed=[];const jn=n===5?2:1;for(let k=0;k<n;k++){const a=sl[k],b=sl[(k+jn)%n];ed.push([a[0],a[1],b[0]-a[0],b[1]-a[1],Math.atan2(b[1]-a[1],b[0]-a[0])])}
+groups.push({cx,cy,R,st,ed,circ:n===5})}
+};
+// filing angle from a settled shape's lines (and the pentagram's circle), or null
+const shapeAt=(x,y,band)=>{for(const g of groups){if(Math.abs(x-g.cx)>g.R+band||Math.abs(y-g.cy)>g.R+band)continue;
+if(g.circ){const dx=x-g.cx,dy=y-g.cy,r=Math.hypot(dx,dy);if(Math.abs(r-g.R)<band)return [Math.atan2(dy,dx)+Math.PI/2,g.st]}
+for(const [ax,ay,ux,uy,an] of g.ed){const l2=ux*ux+uy*uy,t=Math.max(0,Math.min(1,((x-ax)*ux+(y-ay)*uy)/l2)),qx=ax+ux*t-x,qy=ay+uy*t-y;if(qx*qx+qy*qy<band*band)return [an,g.st]}}
+return null};
+// returns [angle, kind] for a filing inside an eye; kind 2 = drawn line, 1 = sclera, 0 = none
+const eyeAt=(o,x,y,band)=>{const lx=x-o.x,ly=y-o.y,hw=o.w+band*5,hh=o.h+band*4;if(Math.abs(lx)>hw||Math.abs(ly)>hh)return null;
+const halo=(lx/hw)**2+(ly/hh)**2<1?[null,0,.6]:null;
+const u=lx/o.w,lid=o.h*o.open*Math.max(0,1-u*u),sl=2*o.h*o.open*lx/(o.w*o.w);
+if(Math.abs(lx)<o.w+band*.5){if(Math.abs(ly+lid)<band)return [Math.atan(sl),2,1.35];if(Math.abs(ly-lid)<band)return [Math.atan(-sl),2,1.35]}
+if(Math.abs(lx)>=o.w||Math.abs(ly)>=lid)return halo;
+const ix=lx-o.lx,iy=ly-o.ly,rr=Math.hypot(ix,iy);
+if(rr<o.rp)return [Math.atan2(iy,ix),2,1.5];
+if(Math.abs(rr-o.ri)<band)return [Math.atan2(iy,ix)+Math.PI/2,2,1];
+if(rr<o.ri)return [Math.atan2(iy,ix),2,.8];
+return [mixA(Math.atan(sl),Math.atan(-sl),(ly/lid+1)/2),1,.5]};
+const frame=now=>{
+const dt=Math.min(100,now-(lastT||now));lastT=now;
+const ox=mx,oy=my;mx+=(tx-mx)*.12;my+=(ty-my)*.12;
+const sp=Math.hypot(mx-ox,my-oy);if(sp>.3)drop(mx,my,Math.min(.35,sp*.02));
+if(!still){step();updEyes(now,dt)}
+let d=tang-ang;d=Math.atan2(Math.sin(d),Math.cos(d));ang+=d*.06;
+const mxv=Math.cos(ang),myv=Math.sin(ang);
+const n=NB*AL;for(let i=0;i<n;i++)paths[i]=new Path2D();
+pulses=pulses.filter(p=>now-p.t<2600);
+const R0=Math.max(W,H);
+for(let i=0;i<pts.length;i++){const [x,y,j]=pts[i];
+const rx=x-mx,ry=y-my,r2=rx*rx+ry*ry+900,r=Math.sqrt(r2),ux=rx/r,uy=ry/r;
+const dot=mxv*ux+myv*uy;
+let a=Math.atan2(3*dot*uy-myv,3*dot*ux-mxv)+j*.15;
+// magnet strength: filings near the cursor are pulled in, longer and darker; reach fades with distance
+const near=Math.exp(-(r*r)/(MR*MR));let s=.3+.7*near;
+const pull=MAG*gap*1.8*near*(1-Math.exp(-r/40)),dx=-ux*pull,dy=-uy*pull;
+for(const p of pulses){const age=(now-p.t)/1000,ring=age*520,qx=x-p.x,qy=y-p.y,dd=Math.sqrt(qx*qx+qy*qy),w=Math.abs(dd-ring);if(w<70){const k=(1-w/70)*(1-age/2.6);a+=k*1.6*Math.sin(dd*.05);s=Math.min(1,s+k*.8)}}
+const h=((cur[i]||0)*4+(cur[i-1]||0)+(cur[i+1]||0)+(cur[i-cols]||0)+(cur[i+cols]||0))/8;
+const ci=Math.round((Math.tanh(h/1.1)+1)/2*(NB-1));
+const k=gap/19,len=10*k,hx=Math.cos(a)*len/2,hy=Math.sin(a)*len/2;
+let ai=1,cc=ci,lm=1;
+let ine=false;for(const o of eyes){const m=eyeAt(o,x,y,gap*.9);if(!m||m[0]===null)continue;ine=true;a=mixA(a,m[0],o.es);break}
+if(!ine&&groups.length){const g=shapeAt(x,y,gap*1.05);if(g)a=mixA(a,g[0],g[1]*.95)}
+const L=len*lm,ex=Math.cos(a)*L/2,ey=Math.sin(a)*L/2;
+const pth=paths[cc*AL+ai];pth.moveTo(x+dx-ex,y+dy-ey);pth.lineTo(x+dx+ex,y+dy+ey)}
+const hs=hues(now);cx.clearRect(0,0,W,H);cx.lineWidth=gap<13?1:1.3;cx.lineCap='round';
+for(let ci=0;ci<NB;ci++){cx.strokeStyle=colorFor(ci,hs);
+for(let ai=0;ai<AL;ai++){cx.globalAlpha=[.14,.62,.9][ai]*(gap<13?.85:1);cx.stroke(paths[ci*AL+ai])}}
+cx.globalAlpha=1;
+if(!still)requestAnimationFrame(frame)};
+size();
+if(still){addEventListener('pointermove',()=>requestAnimationFrame(frame));addEventListener('resize',()=>requestAnimationFrame(frame))}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
