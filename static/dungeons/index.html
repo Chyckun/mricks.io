@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Group loot picks</title>
+<meta name="claude:search" content="A loot planner for a WoW Forever dungeon group. Click a player's name to open their best boss drops in each dungeon, with full item stats, the boss that drops each one and whether they can equip it yet. Dark stone page with names in class colors, like an in-game roster.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#121a19;--panel:#1b2624;--panel2:#22302d;--line:#2f403c;--ink:#eef1ea;--dim:#a9b5ae;--gold:#e8c15a;--ok:#6fd36f;--wait:#f0a34a;--blue:#5aa9ff}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.05;margin:0}
+.wrap{max-width:900px;margin:0 auto;padding:0 max(16px,4vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:linear-gradient(#1f2b29,#121a19);border-bottom:1px solid var(--line);padding:36px 0 26px}
+header h1{font-size:clamp(32px,6vw,48px);color:var(--gold)}
+header p{color:var(--dim);margin:10px 0 0;max-width:62ch}
+</style>
+<header><div class="wrap">
+<h1>Group loot picks</h1>
+<p>Click your name to see the best boss drops for you in each dungeon, with full stats. Green means you can equip it now.</p>
+</div></header>
+
+<style>
+main{padding:24px 0 40px}
+details.p{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin:0 0 10px;overflow:hidden}
+details.p>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px 18px;min-height:56px}
+details.p>summary::-webkit-details-marker{display:none}
+details.p>summary:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.nm{font-family:Cinzel,Georgia,serif;font-size:21px;font-weight:700}
+.cl{color:var(--dim);font-size:15px}
+.chev{margin-left:auto;color:var(--dim);transition:transform .2s;font-size:14px}
+details.p[open] .chev{transform:rotate(90deg)}
+.body{padding:0 18px 18px;border-top:1px solid var(--line)}
+.sumline{color:var(--dim);margin:14px 0 4px}
+.dg{margin-top:20px}
+.dg h3{font-size:17px;color:var(--ink);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.dg h3 small{font-family:"Alegreya Sans",sans-serif;font-weight:400;color:var(--dim);font-size:14px}
+.it{background:var(--panel2);border-radius:8px;padding:12px 14px;margin-top:8px}
+.it .top{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.it b{color:var(--blue);font-size:17px}
+.tag{font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.now{color:var(--ok)}.later{color:var(--wait)}.unk{color:var(--dim)}
+.role{color:var(--gold)}
+.meta{color:var(--dim);font-size:15px}
+.st{margin:4px 0 0}
+.why{margin:4px 0 0;color:var(--dim);font-size:15px}
+.none{color:var(--dim);font-size:15px;margin-top:6px}
+footer{border-top:1px solid var(--line);color:var(--dim);font-size:14px;padding:20px 0 40px}
+footer a{color:var(--blue)}
+</style>
+<main><div class="wrap" id="list"></div></main>
+
+<footer><div class="wrap">
+Stats from <a href="https://timesaver.gg/tools/wow-forever/dungeon-loot/gnomeregan">timesaver.gg</a> and <a href="https://wowvendor.com/media/wow-forever/new-dungeons-loot-table/">WoWVendor</a> (Dalaran); boss lists from <a href="https://www.icy-veins.com/wow-forever/city-of-dalaran-guide">Icy Veins</a>; levels from the Blizzard Armory, December 13, 2026. Dalaran items have no required level listed (the dungeon is 28 to 33). Weapon damage, speed and DPS are from <a href="https://warcraft.wiki.gg/wiki/Hypnotic_Blade">Warcraft Wiki</a> Forever tooltips; Corpsemaker, Morbid Dawn and Glass Shooter only have Classic numbers there, and Bloodspine Staff's page wouldn't load. Check tooltips in game. Specs for Lyra, Basil and Melyn are unconfirmed, so their items are tagged by role.
+</div></footer>
+
+<script>
+{
+const D={
+dal:['City of Dalaran','levels 28 to 33, very easy'],
+gno:['Gnomeregan','fairly easy'],
+rfk:['Razorfen Kraul','fairly easy'],
+smg:['Scarlet Monastery: Graveyard','maybe a challenge'],
+sml:['Scarlet Monastery: Library','definitely a challenge'],
+drc:['The Drowned City','minimum level 35']
+};
+// key: [name, dungeon, boss, slot, required level (null = not listed), stats]
+const I={
+graveweave:['Graveweave Bindings','dal','Atrexis the Grave Knight','Cloth wrist',null,'21 armor, +6 Str, +5 spell power, +2 mp5'],
+bonebinder:["Bonebinder's Signet",'dal','Atrexis the Grave Knight','Ring',null,'+5 Str, +6 Spi, +40 bonus armor'],
+gravespike:['Gravespike Repeater','dal','Atrexis the Grave Knight','Crossbow',null,'28-43 damage, 2.30 speed, +8 AP (+9 more vs humanoids)'],
+tendon:['Tendonscraper Dagger','dal','Lyn the Ignored (summoned with the Tome of Dalaran)','Main-hand dagger',null,'16-30 damage, 1.60 speed, +5 Sta, +36 spell power, 8 health per 5 sec'],
+cartilage:['Cartilage Shapers','dal','Lyn the Ignored (summoned with the Tome of Dalaran)','Leather hands',null,'68 armor, +9 Agi, +8 Spi, +4 Skinning'],
+ephemeral:['Ephemeral Grips','dal','Arcane Anomaly','Cloth hands',null,'31 armor, +7 Sta, +7 Int, +9 arcane damage, +9 shadow damage'],
+chainshirt:['Mana-Warped Chain Shirt','dal','Arcane Anomaly','Mail chest',null,'225 armor, +12 Str, +8 Sta, +3 mp5'],
+runemender:["Runemender's Seal",'dal','Arcane Anomaly','Ring',null,'+4 Sta, +7 Spi, +9 healing, +3 spell damage'],
+blightleaf:['Blightleaf Rope','dal','Fel Ancient','Cloth waist',null,'28 armor, +10 Int, +7 spell power, 5 health per 5 sec'],
+felbark:['Garb of Fallen Felbark','dal','Fel Ancient','Leather chest',null,'110 armor, +9 Agi, +7 Sta, +13 Int'],
+felbough:['Felbough Arm','dal','Fel Ancient','Polearm',null,'69-104 damage, 3.00 speed, +10 Agi, +1% hit, +9 nature resistance'],
+crystal:['Unstable Crystalline Shoulderpads','dal','Unstable Sentinel','Leather shoulders',null,'81 armor, +9 Agi, +6 Sta, +2 mp5'],
+scaleguards:['Refractory Scaleguards','dal','Unstable Sentinel','Mail legs',null,'199 armor, +100 bonus armor, +12 Str, +5 arcane resistance'],
+dualblade:["Guardian's Dualblade",'dal','Unstable Sentinel','Two-hand axe',null,'78-117 damage, 3.50 speed, 27.9 DPS. When hit: chance to gain +1080 armor for 12 sec'],
+slither:['Slitherwrap Girdle','dal','Mana Devourer','Leather waist',null,'61 armor, +9 Agi, +6 Sta. When struck: drains 2 mana from the attacker'],
+manascale:['Manascale Treads','dal','Mana Devourer','Mail feet',null,'157 armor, +7 Str, +7 Int, +0.5% crit'],
+spine:['Spine of the Devourer','dal','Mana Devourer','Staff',null,'59-90 damage, 3.60 speed, +14 Sta, +36 spell power, +3 spell penetration'],
+vrobes:["Violet Sorcerer's Robes",'dal','Arcanic Enigma','Cloth chest',null,'49 armor, +15 Int, +9 spell power. When hit: chance to reduce threat for 10 sec'],
+drape:['Drape of Shifting Energy','dal','Arcanic Enigma','Cloak',null,'24 armor, +7 Spi, +12 AP'],
+wand:['Wand of Mana Concentration','dal','Arcanic Enigma','Wand',null,'31.2 DPS, +4 Int, +2 mp5'],
+vmantle:["Violet Sorcerer's Mantle",'dal','Shade of the Archmage','Cloth shoulders',null,'+9 Int, +4 spell penetration'],
+pendant:["Archmagister's Faceted Pendant",'dal','Shade of the Archmage','Neck',null,'+6 Int, +12 AP. Use: +10% XP from undead kills for 5 min'],
+orb:['Ponderous Orb','dal','Shade of the Archmage','Off-hand',null,'+8 Spi, +2 Int, +11 healing, +4 spell damage'],
+
+skbelt:['Skullduggery Belt','gno','Grubbis','Leather waist',29,'62 armor, +7 Spi, +16 AP, +1 stealth level'],
+paws:['Grubbis Paws','gno','Grubbis','Mail hands',29,'144 armor, +6 Str, +5 Agi, +9 Spi'],
+acidic:['Acidic Walkers','gno','Viscous Fallout','Cloth feet',27,'34 armor, +8 Int, +4 Spi, +5 spell power, +5 nature resistance'],
+hydro:['Hydrocane','gno','Viscous Fallout','Staff',27,'44-67 damage, 2.80 speed, 19.8 DPS, +36 spell power, +15 frost resistance, longer underwater breath'],
+oilrag:['Spidertank Oilrag','gno','Electrocutioner 6000','Cloth wrist',29,'22 armor, +9 spell power, 3 mp5'],
+lagnut:['Electrocutioner Lagnut','gno','Electrocutioner 6000','Ring',29,'+4 Sta, +7 Spi, +9 healing, +3 spell damage'],
+gnomebot:['Gnomebot Operating Boots','gno','Crowd Pummeler 9-60','Leather feet',29,'76 armor, +12 Sta, +11 healing, +4 spell damage'],
+medal:['Thermaplugg Medal of Honor','gno','Crowd Pummeler 9-60','Neck',29,'+6 Sta, +6 Spi, +10 AP'],
+pummeler:['Manual Crowd Pummeler','gno','Crowd Pummeler 9-60','Two-hand mace',29,'46-70 damage, 2.00 speed, 29.0 DPS, +16 Str, +5 Agi. Use: +50% attack speed for 30 sec, 3 min cooldown'],
+scepter:['Royal Diplomatic Scepter','gno','Dark Iron Ambassador (rare spawn)','Main-hand mace',30,'24-46 damage, 2.30 speed, 15.2 DPS, +3 Sta, +7 Spi, +75 healing, +25 spell damage'],
+glass:['Glass Shooter','gno','Dark Iron Ambassador (rare spawn)','Gun',30,'36-68 damage, 2.90 speed, 17.9 DPS (Classic numbers; Forever adds +12 AP and the damage may differ), +12 AP'],
+gigaflux:['Electromagnetic Gigaflux Reactivator','gno','Mekgineer Thermaplugg','Cloth head',31,'43 armor, +8 Int, +9 Spi, +8 spell power. Use: 189-209 nature damage to enemies in front, 5 min cooldown'],
+leftarm:["Thermaplugg's Left Arm",'gno','Mekgineer Thermaplugg','Two-hand axe',31,'67-102 damage, 2.70 speed, 31.3 DPS, +17 Str, +5 Sta, +4 Int'],
+
+thornweaver:['Thornweaver Drape','rfk','Roogug (optional)','Cloak',25,'24 armor, +6 Spi, +7 spell power'],
+geomancer:['Geomancer Headdress','rfk','Roogug (optional)','Leather head',25,'84 armor, +14 Spi, +13 healing, +4 spell damage'],
+tgrips:['Thorncursed Grips','rfk','Aggem Thorncurse','Leather hands',27,'68 armor, +18 AP. Melee hits deal 2 nature damage to you and the target'],
+dpspine:['Death Prophet Spine','rfk','Aggem Thorncurse','Staff',26,'42-64 damage, 2.80 speed, 18.9 DPS, +11 Sta, +5 mp5, +34 spell power'],
+dsrobes:['Death Speaker Robes','rfk','Death Speaker Jargba','Cloth chest',26,'48 armor, +4 Sta, +11 Int, +20 healing, +7 spell damage'],
+dsmantle:['Death Speaker Mantle','rfk','Death Speaker Jargba','Cloth shoulders',27,'37 armor, +11 Int, +6 spell power'],
+dsscepter:['Death Speaker Scepter','rfk','Death Speaker Jargba','Mace',28,'28-52 damage, 2.80 speed, 14.3 DPS, +68 healing, +28 shadow damage, 12 health per 5 sec'],
+tusken:['Tusken Helm','rfk','Overlord Ramtusk','Mail head',29,'188 armor, +13 Str, +120 bonus armor'],
+quillord:['Quillord Mail Leggings','rfk','Overlord Ramtusk','Mail legs',29,'202 armor, +11 Sta, +8 Spi, +2% block chance'],
+corpse:['Corpsemaker','rfk','Overlord Ramtusk','Two-hand axe',29,'88-132 damage, 3.80 speed, 28.9 DPS (Classic numbers; stats match Forever), +15 Str, +8 Sta'],
+whisper:['Whisperwind Headdress','rfk','Earthcaller Halmgar (rare spawn)','Leather head',29,'89 armor, +11 Sta, +11 Spi, +7 spell power'],
+windstaff:['Wind Spirit Staff','rfk','Earthcaller Halmgar (rare spawn)','Staff',29,'56-85 damage, 3.30 speed, 21.4 DPS, +6 Sta, +16 Spi, +71 healing, +23 spell damage'],
+ferine:['Ferine Leggings','rfk','Agathelos the Raging','Leather legs',29,'96 armor, +12 Int, +26 AP'],
+swine:['Swinetusk Shank','rfk','Agathelos the Raging','Dagger',30,'16-30 damage, 1.50 speed, 15.3 DPS, +6 Sta, +4 Spi, +40 spell power'],
+batwing:['Batwing Mantle','rfk','Blind Hunter (rare spawn)','Cloth shoulders',29,'38 armor, +3 Agi, +11 Int, +6 spell power'],
+heartag:['Heart of Agamaggan','rfk','Charlga Razorflank','Shield',30,'757 armor, 17 block, +7 Sta, +15 healing, +5 spell damage'],
+
+knuckles:['Bloody Brass Knuckles','smg','Interrogator Vishas','Fist weapon',29,'24-46 damage, 1.60 speed, 21.9 DPS, +12 AP (+15 more vs humanoids)'],
+blighted:['Blighted Leggings','smg','Azshir the Sleepless (rare spawn)','Cloth legs',30,'45 armor, +14 Spi, +19 shadow damage'],
+ghost:['Ghostshard Talisman','smg','Azshir the Sleepless (rare spawn)','Neck',30,'+9 Sta, +14 AP (+12 more vs undead)'],
+embalmed:['Embalmed Shroud','smg','Fallen Champion (rare spawn)','Cloth head',30,'42 armor, +7 Sta, +12 Spi, +24 healing, +8 spell damage'],
+ebon:['Ebon Vise','smg','Fallen Champion (rare spawn)','Leather hands',30,'70 armor, +4 Str, +6 Agi, +8 Sta'],
+morbid:['Morbid Dawn','smg','Fallen Champion (rare spawn)','Two-hand sword',30,'70-105 damage, 2.90 speed, 30.2 DPS (Classic numbers; stats match Forever), +10 Str, +15 Sta'],
+ribcage:["Ironspine's Ribcage",'smg','Ironspine (rare spawn)','Mail chest',30,'235 armor, +6 Str, +3 Agi, +17 Sta'],
+ironeye:["Ironspine's Eye",'smg','Ironspine (rare spawn)','Ring',30,'+4 Str, +9 Agi'],
+bmantle:['Bloodmage Mantle','smg','Bloodmage Thalnos','Cloth shoulders',30,'38 armor, +9 Int, +9 spell power, 9 health per 5 sec'],
+skullcap:['Polished Skullcap','smg','Bloodmage Thalnos','Mail head',31,'193 armor, +7 Str, +8 Sta, +14 shadow resistance'],
+seerorb:['Orb of the Forgotten Seer','smg','Bloodmage Thalnos','Off-hand',32,'+14 spell power'],
+
+dogloves:['Dog Training Gloves','sml','Houndmaster Loksey','Leather hands',31,'71 armor, +24 AP (+21 more vs beasts)'],
+stick:["Loksey's Training Stick",'sml','Houndmaster Loksey','Staff',31,'77-117 damage, 3.10 speed, 31.3 DPS, +28 AP. On hit: 91 physical damage and a 3 sec stun on canines and hyenas'],
+mdoan:['Mantle of Doan','sml','Arcanist Doan','Cloth shoulders',34,'39 armor, +6 Int, +8 Spi, +7 spell power'],
+walkers:['Library Walkers','sml','Arcanist Doan','Cloth feet',34,'35 armor, +9 Int, +13 healing, +5 spell damage'],
+hypno:['Hypnotic Blade','sml','Arcanist Doan','Main-hand dagger',34,'17-32 damage, 1.80 speed, 13.6 DPS, +8 Int, +3 Spi, +44 spell power'],
+rod:['Illusionary Rod','sml','Arcanist Doan','Staff',34,'70-105 damage, 3.40 speed, 25.7 DPS, +10 Sta, +6 Int, +7 Spi, +1% crit, +44 spell power'],
+spellsever:['Spellsever Crossbow','sml','Arcanist Doan','Crossbow',34,'40-60 damage, 2.40 speed, 20.8 DPS, +8 AP. On hit: 36 physical damage and a 5 sec interrupt'],
+
+oath:['Oathbound Bracers','drc',"Zul'Alai",'Leather wrist',34,'52 armor, +6 Agi, small hit bonus'],
+shackles:['Berserker Shackles','drc',"Zul'Alai",'Mail wrist',34,'109 armor, +7 Str, +6 Defense'],
+priestess:['Priestess Cloak','drc',"Var'Taka",'Cloak',35,'29 armor, +9 Int, 4 mp5, +11 healing, +4 spell damage'],
+brine:['Brinebelly Leggings','drc',"Var'Taka",'Leather legs',35,'106 armor, +15 Agi, +11 Sta, +9 Spi'],
+harpoon:['Harpoon of Command','drc',"Var'Taka",'Polearm',35,'97-146 damage, 3.40 speed, 35.7 DPS, +15 Sta, +1% dodge, +0.5% hit'],
+briny:['Briny Sash','drc','Captain Dreadrise','Cloth waist',35,'33 armor, +30 bonus armor, +9 Int, +26 healing, +9 spell damage'],
+blunder:['Frosty Blunderbuss','drc','Captain Dreadrise','Gun',35,'41-78 damage, 2.80 speed, 21.3 DPS, +4 Sta, +10 AP'],
+rdrowned:['Robe of the Drowned','drc','Primeval Elemental','Cloth chest',35,'58 armor, +15 Sta, +11 Int, 4 mp5'],
+shroud:['Waterlogged Burial Shroud','drc','Primeval Elemental','Cloak',35,'29 armor, +7 Sta, +0.5% crit, +12 AP'],
+hprimeval:['Heart of the Primeval','drc','Primeval Elemental','Trinket',35,'+18 frost resistance. Use: +19 spell power for 30 sec, 6 min cooldown'],
+viscera:['Viscera Spaulders','drc','Deathless Marrow','Mail shoulders',36,'193 armor, +70 bonus armor, +9 Str, +10 Sta'],
+bspine:['Bloodspine Staff','drc','Deathless Marrow','Staff',36,'+12 Sta, +11 Int, +12 Spi, spell power (amount not available)'],
+ritual:["Ritual-Binder's Gloves",'drc',"Min'loth the Serpent",'Leather hands',37,'79 armor, +13 Agi, +6 Spi, +8 spell power'],
+gills:["Gill's Gills",'drc','Gill (rare spawn)','Trinket',35,'+10 frost resistance, +12 AP, longer underwater breath']
+};
+// items per player: [key, note]; a note starting with a role in brackets becomes a role tag
+const hunter={
+dal:[['felbough','Best hunter melee stat stick here: +10 Agi and +1% hit'],['drape','+12 AP cloak'],['gravespike','Crossbow with full damage numbers'],['slither','+9 Agi belt'],['crystal','+9 Agi shoulders']],
+gno:[['skbelt','+16 AP belt'],['glass','+12 AP gun, rare spawn'],['medal','+10 AP neck']],
+rfk:[['ferine','+26 AP, one of the best leg pieces in any of these dungeons'],['tgrips','+18 AP gloves']],
+smg:[['ghost','+14 AP neck, rare spawn'],['ironeye','+9 Agi ring, rare spawn'],['ebon','+6 Agi gloves']],
+sml:[['dogloves','+24 AP gloves, plus more vs beasts'],['stick','31.3 DPS and +28 AP'],['spellsever','+8 AP crossbow with an interrupt proc']],
+drc:[['brine','+15 Agi legs'],['shroud','+12 AP and crit cloak'],['gills','+12 AP trinket, rare spawn'],['blunder','+10 AP gun'],['oath','+6 Agi and hit bracers'],['ritual','+13 Agi gloves']]
+};
+const druid={
+dal:[['orb','[Resto] Healing off-hand'],['runemender','[Resto] Healing ring'],['spine','[Balance] +36 spell power staff'],['felbark','[Feral or Balance] +9 Agi, +13 Int chest'],['cartilage','[Feral] +9 Agi gloves'],['slither','[Feral] +9 Agi belt']],
+gno:[['scepter','[Resto] +75 healing mace, rare spawn'],['gnomebot','[Resto] Healing boots'],['pummeler','[Feral] Feral pick per timesaver.gg'],['hydro','[Balance] +36 spell power staff'],['skbelt','[Feral] +16 AP belt']],
+rfk:[['windstaff','[Resto] +71 healing staff, rare spawn'],['dsscepter','[Resto] +68 healing mace'],['geomancer','[Resto] Healing helm'],['ferine','[Feral] +26 AP legs'],['tgrips','[Feral] +18 AP gloves'],['swine','[Balance] +40 spell power dagger'],['whisper','[Balance or Resto] Spell power helm, rare spawn']],
+smg:[['embalmed','[Resto] Cloth, but +24 healing'],['ghost','[Feral] +14 AP neck, rare spawn'],['ironeye','[Feral] +9 Agi ring, rare spawn'],['ebon','[Feral] Agi gloves']],
+sml:[['dogloves','[Feral] +24 AP gloves'],['stick','[Feral] +28 AP staff'],['rod','[Balance] +44 spell power staff']],
+drc:[['priestess','[Resto] Healing cloak'],['brine','[Feral] +15 Agi legs'],['shroud','[Feral] +12 AP cloak'],['bspine','[Balance or Resto] Spell power staff']]
+};
+const ret={
+dal:[['dualblade','27.9 DPS with an armor proc; slightly behind the Left Arm'],['chainshirt','+12 Str chest'],['scaleguards','+12 Str legs'],['drape','+12 AP cloak'],['manascale','Str, Int and crit boots'],['bonebinder','+5 Str ring']],
+gno:[['leftarm','31.3 DPS and +17 Str: the best two-hander you can use now'],['pummeler','29.0 DPS and +16 Str, with a big attack speed use'],['medal','+10 AP neck'],['paws','Str and Agi mail gloves']],
+rfk:[['tusken','+13 Str helm'],['corpse','28.9 DPS, +15 Str']],
+smg:[['morbid','30.2 DPS, rare spawn'],['ribcage','Mail chest, rare spawn'],['skullcap','+7 Str helm'],['ironeye','Str and Agi ring, rare spawn']],
+sml:[['dogloves','Leather, but +24 AP beats most mail gloves here']],
+drc:[['harpoon','35.7 DPS, the hardest-hitting two-hander in these dungeons'],['shackles','+7 Str bracers'],['viscera','+9 Str shoulders'],['shroud','+12 AP cloak']]
+};
+const P=[
+{n:'Karl Balderk',c:'Retribution Paladin',col:'#F48CBA',l:31,runs:'Gnomeregan, Dalaran, Razorfen Kraul',o:['gno','dal','rfk','smg','sml','drc'],i:ret},
+{n:'Hunterpredd Wingrider',c:'Hunter',col:'#AAD372',l:36,runs:'SM Library, Drowned City',o:['sml','drc','smg','rfk','gno','dal'],i:hunter},
+{n:'Ilsaldimore Izzy',c:'Warlock',col:'#8788EE',l:34,runs:'SM Library, SM Graveyard',o:['sml','smg','dal','gno','rfk','drc'],i:{
+dal:[['spine','+36 spell power staff'],['tendon','+36 spell power dagger'],['vrobes','+15 Int, +9 spell power chest'],['ephemeral','+9 shadow damage gloves'],['blightleaf','Int and spell power belt'],['wand','Caster wand'],['vmantle','Int shoulders']],
+gno:[['gigaflux','Spell power helm with a nuke on use'],['oilrag','Spell power bracers'],['hydro','+36 spell power staff'],['acidic','Int and spell power boots']],
+rfk:[['swine','+40 spell power dagger'],['dsmantle','Int and spell power shoulders'],['batwing','Int and spell power shoulders, rare spawn']],
+smg:[['seerorb','+14 spell power off-hand'],['bmantle','+9 Int, +9 spell power shoulders'],['blighted','+19 shadow damage legs, rare spawn']],
+sml:[['hypno','+44 spell power dagger, best caster weapon in these dungeons'],['rod','+44 spell power staff with crit'],['mdoan','Spell power shoulders']],
+drc:[['bspine','Spell power staff'],['hprimeval','Spell power trinket on use'],['rdrowned','Int and Sta robe']]}},
+{n:'Cloaknd Dagger',c:'Priest',col:'#FFFFFF',l:32,runs:'Gnomeregan, Razorfen Kraul, SM Graveyard',o:['gno','rfk','smg','dal','sml','drc'],i:{
+dal:[['orb','Healing off-hand'],['runemender','Healing ring'],['vrobes','Int and spell power chest'],['blightleaf','Int and spell power belt'],['wand','Caster wand']],
+gno:[['scepter','+75 healing, the biggest healing weapon here. Rare spawn'],['lagnut','Healing ring'],['oilrag','Spell power bracers']],
+rfk:[['windstaff','+71 healing staff, rare spawn'],['dsscepter','+68 healing mace'],['dsrobes','+20 healing chest'],['dsmantle','Int and spell power shoulders']],
+smg:[['embalmed','+24 healing helm, rare spawn'],['bmantle','Int and spell power shoulders']],
+sml:[['walkers','+13 healing boots'],['mdoan','Spell power shoulders']],
+drc:[['priestess','Healing cloak'],['briny','Int and spell power belt'],['rdrowned','Int and Sta robe']]}},
+{n:'Lyra Seafire',c:'Druid (spec unknown)',col:'#FF7C0A',l:31,runs:'Razorfen Kraul, Gnomeregan',o:['rfk','gno','dal','smg','sml','drc'],i:druid},
+{n:'Basil Windwake',c:'Druid (spec unknown)',col:'#FF7C0A',l:30,runs:'Razorfen Kraul, Gnomeregan',o:['rfk','gno','dal','smg','sml','drc'],i:druid},
+{n:'Daine Noots',c:'Hunter',col:'#AAD372',l:30,runs:'Razorfen Kraul, Gnomeregan',o:['rfk','gno','dal','smg','sml','drc'],i:hunter},
+{n:'Melyn Emmenthal',c:'Paladin (unconfirmed)',col:'#F48CBA',l:25,runs:'Razorfen Kraul once level 27 or higher',o:['rfk','gno','dal','smg','sml','drc'],i:{
+rfk:[['dsscepter','[Holy] +68 healing mace at 28'],['heartag','[Holy] Healing shield at 30'],['corpse','[Ret] +15 Str two-hander at 29'],['tusken','[Ret] +13 Str helm at 29'],['quillord','[Prot] Block chance legs at 29']],
+gno:[['scepter','[Holy] +75 healing mace at 30, rare spawn'],['pummeler','[Ret] Two-hander at 29'],['leftarm','[Ret] Two-hander at 31']],
+dal:[['dualblade','[Ret] Two-hander; Dalaran is meant for 28 to 33'],['orb','[Holy] Healing off-hand'],['chainshirt','[Ret] +12 Str chest']],
+smg:[['morbid','[Ret] Two-hander at 30, rare spawn']],
+sml:[],drc:[]}}
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lv=(req,l)=>req==null?'<span class="tag unk">Level not listed</span>':req<=l?'<span class="tag now">Usable now</span>':`<span class="tag later">At level ${req}</span>`;
+const item=([k,note],l)=>{const [n,,boss,slot,req,st]=I[k];let role='',why=note||'';const m=why.match(/^\[([^\]]+)\]\s*/);if(m){role=`<span class="tag role">${esc(m[1])}</span>`;why=why.slice(m[0].length)}
+return `<div class="it"><div class="top"><b>${esc(n)}</b>${lv(req,l)}${role}</div><div class="meta">${esc(slot)} · ${esc(boss)}</div><p class="st">${esc(st)}</p>${why?`<p class="why">${esc(why)}</p>`:''}</div>`};
+const player=p=>`<details class="p"><summary><span class="nm" style="color:${p.col}">${esc(p.n)}</span><span class="cl">${esc(p.c)} · ${p.l}</span><span class="chev">▶</span></summary><div class="body"><p class="sumline">Best runs: ${esc(p.runs)}</p>${p.o.map(d=>{const list=p.i[d]||[];return `<section class="dg"><h3>${esc(D[d][0])} <small>${esc(D[d][1])}</small></h3>${list.length?list.map(x=>item(x,p.l)).join(''):'<p class="none">Nothing worth targeting here yet.</p>'}</section>`}).join('')}</div></details>`;
+document.getElementById('list').innerHTML=P.map(player).join('');
+}
+</script>
+</body>
+</html>
